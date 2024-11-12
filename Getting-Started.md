@@ -1,19 +1,5 @@
 # Getting Started
 
-## Table of Contents
-1. [Setup](#setup)
-    1. [Simple Example](#simple-example)
-2. [Trace Deck](#trace-deck)
-    1. [Tape Timeline](#tape-timeline)
-    2. [Global Timeline](#global-timeline)
-    3. [Log Messages](#log-messages)
-    4. [Callsites](#callsites)
-    5. [Details](#details)
-    6. [Span Duration Plot](#span-duration-plot)
-3. [Advanced](#advanced)
-    1. [Multiple Threads](#multiple-threads)
-    2. [Multiple Tapes](#multiple-tapes)
-
 ## Setup
 Preparing an application for tracing using the *tracing-tape* format is straightforward.
 First, you need to add the dependencies [tracing](https://docs.rs/tracing/0.1.40), [tracing_subscriber](https://docs.rs/tracing-subscriber/0.3.18), and [tracing-tape-recorder](https://docs.rs/tracing-tape-recorder/0.1.0) to your application using: `cargo add tracing tracing_subscriber tracing-tape-recorder`.

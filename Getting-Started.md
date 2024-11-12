@@ -138,5 +138,10 @@ This way, you can click onto an outlier in this plot and see what caused this in
 ## Advanced
 
 ### Multiple Threads
+![multiple threads](https://github.com/user-attachments/assets/675f8ce2-7800-4769-98b7-c20bf7252dd8)
+
+When spans are recorded on multiple threads the [tape timeline](#tape-timeline) will show a separate row for each thread.
+Currently, thread names are not yet recorded.
+
 
 ### Multiple Tapes

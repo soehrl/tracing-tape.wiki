@@ -2,21 +2,31 @@
 
 ## Setup
 Preparing an application for tracing using the *tracing-tape* format is straightforward.
-First, you need to add the dependencies [tracing](https://docs.rs/tracing/0.1.40), [tracing_subscriber](https://docs.rs/tracing-subscriber/0.3.18), and [tracing-tape-recorder](https://docs.rs/tracing-tape-recorder/0.1.0) to your application using: `cargo add tracing tracing_subscriber tracing-tape-recorder`.
+First, you need to add the dependencies [tracing](https://docs.rs/tracing/0.1.40), [tracing_subscriber](https://docs.rs/tracing-subscriber/0.3.18), and [tracing-tape-recorder](https://docs.rs/tracing-tape-recorder/0.1.0) to your application using:
+```
+cargo add tracing tracing-subscriber tracing-tape-recorder
+```
 The *tracing-tape-recorder* builds on the *tracing_subscriber* crate which basically provides a flexible way to forward traces to multiple endpoints using layers.
 For more information, see its [documentation](https://docs.rs/tracing_subscriber/).
 All that is left to do is to create a subscriber with the *TapeRecorder* layer and set it as the global default subscriber:
 
 ```rust
-use tracing::subscriber::set_global_default;
-use tracing_subscriber::{layer::SubscriberExt, Registry};
+use tracing::trace_span;
+use tracing_subscriber::{fmt, layer::SubscriberExt, Registry};
 use tracing_tape_recorder::TapeRecorder;
 
 let subscriber = Registry::default().with(TapeRecorder::default());
-set_global_default(subscriber).expect("setting default subscriber failed");
+let guard = tracing::subscriber::set_default(subscriber);
+
+// ...
+
+drop(guard);
 ```
 
 That's it, all traces will now be recorded to a file called `{crate_name}-{timestamp}.tape` in the current working directory.
+
+**Note:** it is preferred to use `set_default` instead of `set_global_default` to ensure the subsriber is dropped when the guard goes out of scope.
+See [#7](https://github.com/soehrl/tracing-tape/issues/7) for more information.
 
 ### Simple Example
 Let's assume we have the followig (somewhat trivial) program for calculating a bunch of Fibonacci numbers:
@@ -40,31 +50,29 @@ fn main() {
 In order to trace it's execution, we can modify the program as follows:
 
 ```rust
-use tracing::{subscriber::set_global_default, trace_span};
-use tracing_subscriber::{layer::SubscriberExt, Registry};
+use tracing::trace_span;
+use tracing_subscriber::{fmt, layer::SubscriberExt, Registry};
 use tracing_tape_recorder::TapeRecorder;
 
 #[tracing::instrument]
 fn fib(n: u64) -> u64 {
     if n == 0 || n == 1 {
-        trace_span!("base case").in_scope(|| {
-            n
-        })
+        trace_span!("base case").in_scope(|| n)
     } else {
-        trace_span!("recursion").in_scope(|| {
-            fib(n - 1) + fib(n - 2)
-        })
+        trace_span!("recursion").in_scope(|| fib(n - 1) + fib(n - 2))
     }
 }
 
 fn main() {
-    let subscriber = Registry::default().with(TapeRecorder::default());
-    set_global_default(subscriber).expect("setting default subscriber failed");
+    let subscriber = Registry::default()
+        .with(TapeRecorder::default())
+        .with(fmt::Layer::default());
+    let guard = tracing::subscriber::set_default(subscriber);
 
-    for i in 0..20 {
-        let result = fib(i);
-        tracing::info!(result, fib = i, "calculated fib");
-    }
+    let result = fib(20);
+    tracing::info!(result, fib = 20, "calculated fib");
+
+    drop(guard);
 }
 ```
 
@@ -74,8 +82,16 @@ For more information on how you can use the `tracing` crate, have a look at its 
 
 ## Trace Deck
 Trace Deck is the GUI for viewing trace files.
-It can be installed locally using  `cargo install trace-deck` or you can use the web application deployed at https://trace-deck.oehrl.dev.
-Trace files can be loaded by either dragging them into the application or, when installed locally, using the `trace-deck <filename>` command.
+It can be installed locally using
+```
+cargo install trace-deck
+```
+or you can use the web application deployed at https://trace-deck.oehrl.dev.
+Trace files can be loaded by either dragging them into the application or, when installed locally, using the
+```
+trace-deck <filename>
+```
+command.
 After loading the trace you are greeted with the following view:
 ![trace-deck](https://github.com/user-attachments/assets/ff2ca5ac-0abe-4d19-9bc8-b44b0e486992)
 The following section will describe the individual panes in more detail.
@@ -119,7 +135,7 @@ For spans it also shows additional statistics and a button that will plot the [s
 Span duration plots are opened using the `Plot` button in the [details pane](#callsite-details) of the corresponding callsite.
 It shows a bar plot of all spans of the corresponding type within the currently selected time range.
 Clicking on a bar will change the currently selected time range to its duration.
-This way, you can click onto an outlier in this plot and see what caused this in the [tape timeline](#tape-timeline).
+This way, you can click on an outlier in this plot and see what caused this in the [tape timeline](#tape-timeline).
 
 ## Advanced
 
@@ -127,7 +143,13 @@ This way, you can click onto an outlier in this plot and see what caused this in
 ![multiple threads](https://github.com/user-attachments/assets/675f8ce2-7800-4769-98b7-c20bf7252dd8)
 
 When spans are recorded on multiple threads the [tape timeline](#tape-timeline) will show a separate row for each thread.
-Currently, thread names are not yet recorded.
+Currently, thread names are not yet recorded ([example using multiple threads](https://github.com/soehrl/tracing-tape/blob/main/tracing-tape-recorder/examples/multiple_threads.rs)).
 
 
 ### Multiple Tapes
+<img width="1624" alt="image" src="https://github.com/user-attachments/assets/de408a2d-4aeb-49e2-82e6-fb2f714c3645">
+
+You can load multiple tape file simultaneously by dragging multiple files into the trace-deck window or calling the trace-deck command with multiple files.
+In that case, the global timeline will show an overview of all tape time ranges and the application will open a timeline and message pane for all tapes.
+The individual timelines are synced, it is easy to correlate the events of multiple applications which can be very useful for client/server applications.
+Such an example configuration can be found in the examples folder ([fib_server](https://github.com/soehrl/tracing-tape/blob/main/tracing-tape-recorder/examples/fib_server.rs), [fib_client](https://github.com/soehrl/tracing-tape/blob/main/tracing-tape-recorder/examples/fib_client.rs)).
